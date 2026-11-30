@@ -191,9 +191,10 @@ export async function fetchAndRecordVisit(): Promise<VisitorStats> {
     return updated;
   } catch (error) {
     if (isPermissionError(error)) {
-      handleFirestoreError(error, OperationType.WRITE, STATS_PATH);
+      console.warn('Firestore visitor stats permission notice:', error);
+    } else {
+      console.warn('Firestore visitor stats fallback to cache:', error);
     }
-    console.warn('Firestore visitor stats fallback to cache:', error);
     return cached;
   }
 }
@@ -224,9 +225,10 @@ export function subscribeVisitorStats(
     },
     (error) => {
       if (isPermissionError(error)) {
-        handleFirestoreError(error, OperationType.GET, STATS_PATH);
+        console.warn('Firestore visitor snapshot permission notice:', error);
+      } else {
+        console.warn('Visitor live snapshot notice:', error);
       }
-      console.warn('Visitor live snapshot notice:', error);
     }
   );
 }

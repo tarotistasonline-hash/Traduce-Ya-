@@ -252,9 +252,33 @@ export function useSpeechRecognition({
             noiseSuppression: false,
           };
 
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
-      });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints,
+        });
+      } catch (constraintErr: any) {
+        const cname = constraintErr?.name || '';
+        if (
+          cname === 'NotAllowedError' ||
+          cname === 'PermissionDeniedError' ||
+          cname === 'NotFoundError' ||
+          cname === 'DevicesNotFoundError' ||
+          cname === 'NotReadableError' ||
+          cname === 'TrackStartError'
+        ) {
+          throw constraintErr;
+        }
+        // Fallback for Safari/mobile/Firefox rejecting goog* or channelCount constraints
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: noiseFilter
+              ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+              : true,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+      }
       mediaStreamRef.current = stream;
 
       const recordStream: MediaStream = stream;
@@ -324,8 +348,8 @@ export function useSpeechRecognition({
             setAudioLevel(level);
 
             const elapsedMs = Date.now() - listeningStartedAtRef.current;
-            const speechThreshold = 8;
-            const silenceFloor = 4;
+            const speechThreshold = 5;
+            const silenceFloor = 3;
 
             if (level >= speechThreshold) {
               hasSpokenAudioRef.current = true;
@@ -342,6 +366,11 @@ export function useSpeechRecognition({
                   }
                 }, 1400);
               }
+            } else if (elapsedMs > 16000 && !hasSpeechApiResultsRef.current && !hasDispatchedRef.current && !isStoppingRef.current) {
+              // Safety cap so continuous/manual capture never hangs indefinitely on noisy mics
+              stopListening();
+              onEndRef.current?.();
+              return;
             }
 
             animationFrameRef.current = requestAnimationFrame(updateLevel);

@@ -578,7 +578,6 @@ Return ONLY compact JSON:
             contents: prompt,
             config: {
               responseMimeType: 'application/json',
-              temperature: 0.2,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             },
           }),
@@ -684,7 +683,7 @@ Return ONLY compact JSON:
     let usedTranscribeOnly = false;
     let lastError: any = null;
 
-    // 1. Primary: Direct multimodal transcription + translation with gemini-4-hydrogen
+    // 1. Primary: Direct multimodal transcription + translation with gemini-4-hydrogen (no deprecated temperature)
     try {
       response = await withTimeout(
         ai.models.generateContent({
@@ -694,10 +693,10 @@ Return ONLY compact JSON:
           },
           config: {
             responseMimeType: 'application/json',
-            temperature: 0.1,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           },
         }),
-        9500,
+        7500,
         'gemini-4-hydrogen audio'
       );
     } catch (primaryErr: any) {
@@ -717,7 +716,7 @@ Return ONLY compact JSON:
               parts: [audioPart, { text: transcribePrompt }],
             },
           }),
-          9000,
+          7500,
           'gemini-3.5-transcribe audio'
         );
         usedTranscribeOnly = true;
@@ -738,7 +737,7 @@ Return ONLY compact JSON:
                 temperature: 0.1,
               },
             }),
-            9000,
+            7000,
             'gemini-3.1-flash-lite audio'
           );
         } catch (liteErr: any) {
@@ -820,9 +819,12 @@ Return ONLY compact JSON: {"translatedText":"natural translation","detectedLangu
             ai.models.generateContent({
               model: 'gemini-4-hydrogen',
               contents: translatePrompt,
-              config: { responseMimeType: 'application/json', temperature: 0.2 },
+              config: {
+                responseMimeType: 'application/json',
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              },
             }),
-            7000,
+            6000,
             'audio-post-translate hydrogen'
           );
         }
@@ -886,25 +888,31 @@ app.post('/api/tts', async (req, res) => {
     const safeVoice = typeof voiceName === 'string' && allowedVoices.has(voiceName) ? voiceName : 'Kore';
 
     try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [{ role: 'user', parts: [{ text: text.slice(0, 500) }] }],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: safeVoice },
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: 'gemini-3.8-flash-lite-tts',
+          contents: [{ role: 'user', parts: [{ text: text.slice(0, 500) }] }],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: safeVoice },
+              },
             },
           },
-        },
-      });
+        }),
+        7000,
+        'gemini-3.8-flash-lite-tts'
+      );
 
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const parts = response.candidates?.[0]?.content?.parts || [];
+      const audioPartFound = parts.find((p: any) => typeof p?.inlineData?.data === 'string' && p.inlineData.data.length > 0);
+      const base64Audio = audioPartFound?.inlineData?.data;
       if (base64Audio) {
-        return res.json({ audioBase64: base64Audio, mimeType: 'audio/wav' });
+        return res.json({ audioBase64: base64Audio, mimeType: audioPartFound?.inlineData?.mimeType || 'audio/wav' });
       }
-    } catch {
-      // Fallback silently to browser speech synthesis
+    } catch (ttsErr: any) {
+      console.warn('TTS model notice:', ttsErr?.message || ttsErr);
     }
 
     return res.json({ audioBase64: null });

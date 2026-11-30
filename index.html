@@ -51,10 +51,11 @@
           var originalInsertBefore = Node.prototype.insertBefore;
           Node.prototype.insertBefore = function(newNode, referenceNode) {
             if (referenceNode && referenceNode.parentNode !== this) {
-              if (referenceNode instanceof Element) {
+              try {
                 return originalInsertBefore.call(this, newNode, null);
+              } catch (e) {
+                return newNode;
               }
-              return newNode;
             }
             return originalInsertBefore.apply(this, arguments);
           };

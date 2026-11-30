@@ -218,7 +218,7 @@ export async function translateAudioBlob(
           headers: getAuthHeaders(),
           body: payload,
         },
-        22000
+        26000
       );
 
       const data = await parseResponseSafely(res);
@@ -260,7 +260,7 @@ export async function generateAiSpeech(
         headers: getAuthHeaders(),
         body: JSON.stringify({ text, voiceName }),
       },
-      6000
+      8000
     );
 
     if (!res.ok) return null;

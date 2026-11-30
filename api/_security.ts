@@ -461,6 +461,13 @@ export function securityHeadersMiddleware(
   next();
 }
 
+function stripDefaultPort(hostWithPort: string, protocol?: string): string {
+  const clean = hostWithPort.trim().toLowerCase();
+  if (protocol === 'https:' && clean.endsWith(':443')) return clean.slice(0, -4);
+  if (protocol === 'http:' && clean.endsWith(':80')) return clean.slice(0, -3);
+  return clean.replace(/:(80|443)$/, '');
+}
+
 export function sameOriginGuard(
   req: express.Request,
   res: express.Response,
@@ -480,9 +487,22 @@ export function sameOriginGuard(
       (typeof req.headers['x-forwarded-host'] === 'string' && req.headers['x-forwarded-host']) ||
       req.headers.host ||
       '';
-    const expectedHost = rawHost.split(',')[0].trim().toLowerCase();
-    if (expectedHost && originUrl.host.toLowerCase() !== expectedHost) {
-      return res.status(403).json({ error: 'Solicitud bloqueada por origen cruzado no autorizado.' });
+    const expectedHost = stripDefaultPort(rawHost.split(',')[0] || '', originUrl.protocol);
+    const normalizedOriginHost = stripDefaultPort(originUrl.host, originUrl.protocol);
+
+    if (expectedHost && normalizedOriginHost !== expectedHost) {
+      // Some reverse proxies (e.g. Cloud Run / local sidecar) rewrite Host to localhost/127.0.0.1 without x-forwarded-host
+      const isLoopbackInternalHost =
+        expectedHost.startsWith('localhost') ||
+        expectedHost.startsWith('127.0.0.1') ||
+        expectedHost.startsWith('0.0.0.0');
+      const isForwardedHttpsProxy =
+        originUrl.protocol === 'https:' &&
+        (req.headers['x-forwarded-proto'] === 'https' || Boolean(req.headers['x-forwarded-for']));
+
+      if (!(isLoopbackInternalHost && isForwardedHttpsProxy)) {
+        return res.status(403).json({ error: 'Solicitud bloqueada por origen cruzado no autorizado.' });
+      }
     }
     return next();
   } catch {
