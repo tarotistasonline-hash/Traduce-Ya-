@@ -37,6 +37,28 @@
       }
     </style>
     <script>
+      // Immediately clear any legacy PWA Service Workers / Workbox caches so republished builds appear right away
+      (function() {
+        try {
+          if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              regs.forEach(function(reg) {
+                reg.unregister().catch(function() {});
+              });
+            }).catch(function() {});
+          }
+          if (typeof window !== 'undefined' && 'caches' in window) {
+            caches.keys().then(function(keys) {
+              keys.forEach(function(key) {
+                if (key.indexOf('workbox') !== -1 || key.indexOf('precache') !== -1) {
+                  caches.delete(key).catch(function() {});
+                }
+              });
+            }).catch(function() {});
+          }
+        } catch (e) {}
+      })();
+
       // Auto-neutralize active browser translators (Chrome / Edge / extensions) & prevent React DOM crashes
       (function() {
         if (typeof Node === 'function' && Node.prototype) {
