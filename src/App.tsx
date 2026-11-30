@@ -64,6 +64,7 @@ import { PaywallModal } from './components/PaywallModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { FeedbackViewerModal } from './components/FeedbackViewerModal';
 import { AudioDiagnosticModal } from './components/AudioDiagnosticModal';
+import { ApiKeyGuideModal } from './components/ApiKeyGuideModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   isProUser,
@@ -177,6 +178,8 @@ export default function App() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isFeedbackViewerOpen, setIsFeedbackViewerOpen] = useState(false);
   const [isAudioDiagnosticOpen, setIsAudioDiagnosticOpen] = useState(false);
+  const [isApiKeyGuideOpen, setIsApiKeyGuideOpen] = useState(false);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<'apiKey' | null>(null);
   const [statusAlert, setStatusAlert] = useState<{ message: string; type: 'error' | 'info' | 'success' } | null>(null);
   const [fullScreenTurn, setFullScreenTurn] = useState<ConversationTurn | null>(null);
 
@@ -969,6 +972,15 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setIsApiKeyGuideOpen(true)}
+            className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[11px] font-semibold flex items-center gap-1 transition shrink-0"
+            title="Guía paso a paso para obtener tu API Key gratuita de Google"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+            <span>Guía API Key</span>
+          </button>
+
+          <button
             onClick={() => setIsFeedbackOpen(true)}
             className="px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/50 text-slate-200 text-[11px] font-medium flex items-center gap-1 transition shrink-0"
             title="Buzón de sugerencias y reportes"
@@ -1423,7 +1435,10 @@ export default function App() {
 
       <SettingsModal
         isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={() => {
+          setIsSettingsOpen(false);
+          setSettingsFocusSection(null);
+        }}
         settings={settings}
         onUpdateSettings={(newSettings) => {
           setSettings((prev) => {
@@ -1444,6 +1459,8 @@ export default function App() {
         onOpenFeedbackViewer={() => setIsFeedbackViewerOpen(true)}
         onOpenAudioDiagnostic={() => setIsAudioDiagnosticOpen(true)}
         onOpenPaywall={() => setIsPaywallOpen(true)}
+        onOpenApiKeyGuide={() => setIsApiKeyGuideOpen(true)}
+        focusSection={settingsFocusSection}
         onAdminStatusChange={syncLicenseState}
         onProStatusChange={syncLicenseState}
         isPro={isPro}
@@ -1478,6 +1495,16 @@ export default function App() {
         onClose={() => setIsInstructionsOpen(false)}
         userLangCode={userLang.code}
         onSpeakSample={(text, lang) => speak(text, lang)}
+        onOpenApiKeyGuide={() => setIsApiKeyGuideOpen(true)}
+      />
+
+      <ApiKeyGuideModal
+        isOpen={isApiKeyGuideOpen}
+        onClose={() => setIsApiKeyGuideOpen(false)}
+        onGoToSettings={() => {
+          setSettingsFocusSection('apiKey');
+          setIsSettingsOpen(true);
+        }}
       />
 
       <FullScreenModal
@@ -1516,6 +1543,7 @@ export default function App() {
           setTimeout(() => setStatusAlert(null), 6000);
         }}
         usedToday={getFreeTrialUsage()}
+        onOpenApiKeyGuide={() => setIsApiKeyGuideOpen(true)}
       />
     </div>
   );

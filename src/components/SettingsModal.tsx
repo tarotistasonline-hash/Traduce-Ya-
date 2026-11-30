@@ -70,6 +70,8 @@ interface SettingsModalProps {
   onOpenFeedbackViewer?: () => void;
   onOpenAudioDiagnostic?: () => void;
   onOpenPaywall?: () => void;
+  onOpenApiKeyGuide?: () => void;
+  focusSection?: 'apiKey' | null;
   onAdminStatusChange?: () => void;
   onProStatusChange?: () => void;
   isPro?: boolean;
@@ -93,12 +95,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenFeedbackViewer,
   onOpenAudioDiagnostic,
   onOpenPaywall,
+  onOpenApiKeyGuide,
+  focusSection,
   onAdminStatusChange,
   onProStatusChange,
   isPro,
   remainingQuota,
   visitorStats,
 }) => {
+  const apiKeyCardRef = useRef<HTMLDivElement | null>(null);
+  const apiKeyInputRef = useRef<HTMLInputElement | null>(null);
   const [isAdmin, setIsAdmin] = useState(isAdminAuthenticated);
   const [adminStatus, setAdminStatus] = useState<AdminStatusResponse | null>(null);
   const [showAdminLoginBox, setShowAdminLoginBox] = useState(false);
@@ -134,10 +140,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setAdminStatus(status);
       setIsAdmin(status.isAuthenticated);
     });
+    if (focusSection === 'apiKey') {
+      setTimeout(() => {
+        apiKeyCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        apiKeyInputRef.current?.focus();
+      }, 120);
+    }
     return () => {
       active = false;
     };
-  }, [isOpen]);
+  }, [isOpen, focusSection]);
 
   const resetPinForm = (focusFirst = false) => {
     setPinDigits(['', '', '', '', '', '']);
@@ -507,7 +519,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Custom User Gemini API Key Card */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/40 via-slate-900 to-slate-800 border border-indigo-500/30 shadow-md space-y-2.5">
+          <div
+            ref={apiKeyCardRef}
+            id="settings-api-key-card"
+            className={`p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/40 via-slate-900 to-slate-800 border shadow-md space-y-2.5 transition ${
+              focusSection === 'apiKey' ? 'border-cyan-400 ring-2 ring-cyan-400/30' : 'border-indigo-500/30'
+            }`}
+          >
             <div className="flex items-center justify-between text-xs font-semibold">
               <span className="flex items-center gap-1.5 text-indigo-300">
                 <Key className="w-4 h-4 text-indigo-400" />
@@ -527,18 +545,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <li>Toca <strong>&quot;Create API key&quot;</strong> (si te pide elegir proyecto, toca crear uno nuevo o elige el que aparece).</li>
                 <li>Copia el código largo que empieza con <code className="text-indigo-200">AIza...</code>, vuelve aquí, pégalo abajo y toca <strong>Guardar</strong>.</li>
               </ol>
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-              >
-                <span>Ir a buscar mi clave gratis en Google AI Studio</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex flex-col sm:flex-row gap-2">
+                {onOpenApiKeyGuide && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenApiKeyGuide();
+                    }}
+                    className="flex-1 py-2 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Ver guía ilustrada</span>
+                  </button>
+                )}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-2 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                >
+                  <span>Abrir Google AI Studio</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
             <div className="space-y-2">
               <input
+                ref={apiKeyInputRef}
                 type="password"
                 placeholder="AIzaSy..."
                 value={userApiKeyInput}

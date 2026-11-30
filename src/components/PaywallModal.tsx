@@ -50,6 +50,7 @@ interface PaywallModalProps {
   onClose: () => void;
   onActivated: () => void;
   usedToday: number;
+  onOpenApiKeyGuide?: () => void;
 }
 
 export const PaywallModal: React.FC<PaywallModalProps> = ({
@@ -57,6 +58,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   onClose,
   onActivated,
   usedToday,
+  onOpenApiKeyGuide,
 }) => {
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(() => getPaymentConfig());
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -764,15 +766,29 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <li>Presiona <strong>&quot;Create API key&quot;</strong> (si pide proyecto, crea uno nuevo) y copia el código que empieza con <code className="text-indigo-200">AIza...</code>.</li>
                   <li>Pégalo aquí abajo y toca <strong>Usar mi clave</strong>.</li>
                 </ol>
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-1.5 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                >
-                  <span>Abrir Google AI Studio</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  {onOpenApiKeyGuide && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenApiKeyGuide();
+                      }}
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <span>Ver guía ilustrada</span>
+                    </button>
+                  )}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-1.5 px-3 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span>Abrir Google AI Studio</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
               <div className="space-y-2">
                 <input

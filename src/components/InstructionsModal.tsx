@@ -14,6 +14,7 @@ import {
   Lightbulb,
   ExternalLink,
   Loader2,
+  Key,
 } from 'lucide-react';
 import {
   INSTRUCTIONS_LOCALES,
@@ -28,6 +29,7 @@ interface InstructionsModalProps {
   onClose: () => void;
   userLangCode?: string;
   onSpeakSample?: (text: string, langCode: string) => void;
+  onOpenApiKeyGuide?: () => void;
 }
 
 export const InstructionsModal: React.FC<InstructionsModalProps> = ({
@@ -35,6 +37,7 @@ export const InstructionsModal: React.FC<InstructionsModalProps> = ({
   onClose,
   userLangCode = 'es',
   onSpeakSample,
+  onOpenApiKeyGuide,
 }) => {
   // Infer initial language from user's current selection
   const initialLang = userLangCode.split('-')[0].toLowerCase();
@@ -300,7 +303,22 @@ export const InstructionsModal: React.FC<InstructionsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-end">
+        <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          {onOpenApiKeyGuide ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenApiKeyGuide();
+              }}
+              className="px-4 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+            >
+              <Key className="w-4 h-4 text-indigo-300" />
+              <span>Cómo obtener tu API Key gratuita</span>
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             onClick={onClose}
             className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/20"

@@ -98,6 +98,7 @@ function resolveAiClient(req: express.Request):
       ok: true,
       ai: new GoogleGenAI({
         apiKey: validated.key,
+        apiVersion: 'v1beta',
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
       }),
       usingCustomKey: true,
@@ -113,6 +114,7 @@ function resolveAiClient(req: express.Request):
     cachedApiKey = currentKey;
     aiClient = new GoogleGenAI({
       apiKey: currentKey,
+      apiVersion: 'v1beta',
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
   }
@@ -683,27 +685,27 @@ Return ONLY compact JSON:
     let usedTranscribeOnly = false;
     let lastError: any = null;
 
-    // 1. Primary: Direct multimodal transcription + translation with gemini-4-hydrogen (no deprecated temperature)
+    // 1. Primary: Fast multimodal transcription + translation with gemini-3.1-flash-lite
     try {
       response = await withTimeout(
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-3.1-flash-lite',
           contents: {
             parts: [audioPart, { text: promptText }],
           },
           config: {
             responseMimeType: 'application/json',
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            temperature: 0.1,
           },
         }),
-        7500,
-        'gemini-4-hydrogen audio'
+        8500,
+        'gemini-3.1-flash-lite audio'
       );
     } catch (primaryErr: any) {
       lastError = primaryErr;
-      console.warn('gemini-4-hydrogen audio notice:', primaryErr?.message || primaryErr);
+      console.warn('gemini-3.1-flash-lite audio notice:', primaryErr?.message || primaryErr);
 
-      // 2. Fallback 1: Dedicated transcription model gemini-3.5-transcribe (plain text, NO responseMimeType)
+      // 2. Fallback 1: Dedicated transcription model gemini-3.5-transcribe (v1beta, plain text)
       try {
         const transcribePrompt =
           fromLang && fromLang !== 'Auto-detect'
@@ -716,7 +718,7 @@ Return ONLY compact JSON:
               parts: [audioPart, { text: transcribePrompt }],
             },
           }),
-          7500,
+          8000,
           'gemini-3.5-transcribe audio'
         );
         usedTranscribeOnly = true;
@@ -724,25 +726,25 @@ Return ONLY compact JSON:
         lastError = transcribeErr;
         console.warn('gemini-3.5-transcribe audio notice:', transcribeErr?.message || transcribeErr);
 
-        // 3. Fallback 2: gemini-3.1-flash-lite multimodal audio
+        // 3. Fallback 2: gemini-4-hydrogen multimodal audio (no deprecated temperature)
         try {
           response = await withTimeout(
             ai.models.generateContent({
-              model: 'gemini-3.1-flash-lite',
+              model: 'gemini-4-hydrogen',
               contents: {
                 parts: [audioPart, { text: promptText }],
               },
               config: {
                 responseMimeType: 'application/json',
-                temperature: 0.1,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               },
             }),
-            7000,
-            'gemini-3.1-flash-lite audio'
+            7500,
+            'gemini-4-hydrogen audio'
           );
-        } catch (liteErr: any) {
-          lastError = liteErr;
-          console.error('All audio models failed:', liteErr?.message || liteErr);
+        } catch (hydrogenErr: any) {
+          lastError = hydrogenErr;
+          console.error('All audio models failed:', hydrogenErr?.message || hydrogenErr);
         }
       }
     }
