@@ -104,11 +104,7 @@ export default function App() {
 
   // Settings
   const [settings, setSettings] = useState<TranslatorSettings>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {
+    const defaults: TranslatorSettings = {
       autoSpeak: true,
       voiceSpeed: 1.0,
       useAiVoice: false,
@@ -119,6 +115,16 @@ export default function App() {
       highContrast: false,
       noiseFilter: true,
     };
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          return { ...defaults, ...parsed };
+        }
+      }
+    } catch {}
+    return defaults;
   });
 
   // Active speaker currently recording
@@ -282,7 +288,7 @@ export default function App() {
   }, [settings]);
 
   // Speech Synthesis Hook
-  const { isSpeaking, speak, stop: stopSpeaking } = useSpeechSynthesis({
+  const { isSpeaking, speak, stop: stopSpeaking, unlockAudio } = useSpeechSynthesis({
     useAiVoice: settings.useAiVoice,
     voiceName: settings.voiceName,
     defaultRate: settings.voiceSpeed,
@@ -381,6 +387,7 @@ export default function App() {
       }
 
       try {
+        unlockAudio();
         clearContinuousHandoff();
         stopSpeaking();
         setActiveSpeaker(speaker);
@@ -392,7 +399,7 @@ export default function App() {
         console.warn('handleStartListening caught error safely:', err);
       }
     },
-    [clearContinuousHandoff, isPro, partnerLang.code, startListening, stopSpeaking, userLang.code]
+    [clearContinuousHandoff, isPro, partnerLang.code, startListening, stopSpeaking, unlockAudio, userLang.code]
   );
   handleStartListeningRef.current = handleStartListening;
 
@@ -738,12 +745,14 @@ export default function App() {
 
   // Quick phrase selected
   const handleSelectQuickPhrase = (phrase: string) => {
+    unlockAudio();
     handleProcessSpeech(phrase, 'user');
   };
 
   // Toggle & Remember Modo Mesa Manos Libres
   const handleToggleContinuous = useCallback(
     (targetState?: boolean) => {
+      unlockAudio();
       setIsContinuous((prev) => {
         const nextVal = typeof targetState === 'boolean' ? targetState : !prev;
 
@@ -784,7 +793,7 @@ export default function App() {
         return nextVal;
       });
     },
-    [activeSpeaker, isTranslating, settings.hapticFeedback]
+    [activeSpeaker, isTranslating, settings.hapticFeedback, unlockAudio]
   );
 
   // Clear conversation history
@@ -1527,6 +1536,7 @@ export default function App() {
         partnerLang={partnerLang}
         defaultSpeaker={textInputSpeaker}
         onSubmitText={(text, speaker) => {
+          unlockAudio();
           handleProcessSpeech(text, speaker);
         }}
       />

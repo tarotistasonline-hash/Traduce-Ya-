@@ -196,7 +196,9 @@ export function useSpeechRecognition({
     }
 
     const recorderStopping = stopRecorderSafely();
-    if (recorderStopping) {
+    if (hasDispatchedRef.current || !recorderStopping) {
+      cleanupAudioStream();
+    } else {
       // Wait for recorder.onstop to flush final audio chunks before stopping hardware tracks
       if (cleanupFallbackTimerRef.current) {
         clearTimeout(cleanupFallbackTimerRef.current);
@@ -204,8 +206,6 @@ export function useSpeechRecognition({
       cleanupFallbackTimerRef.current = setTimeout(() => {
         cleanupAudioStream();
       }, 450);
-    } else {
-      cleanupAudioStream();
     }
 
     setIsListening(false);
