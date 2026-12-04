@@ -433,7 +433,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               <div className="min-w-0">
                 <p className="text-xs font-bold text-cyan-300">Mercado Pago</p>
                 <p className="text-[11px] text-slate-300 truncate">
-                  Tarjeta, dinero en cuenta o transferencia
+                  {isArsLink
+                    ? `Tarjeta o dinero en cuenta (${paymentConfig.arsPriceLabel.replace(/\s*\(Mercado Pago\)\s*$/i, '')})`
+                    : paymentConfig.arsTarget}
                 </p>
               </div>
               {paymentConfig.arsTarget && (
@@ -891,6 +893,30 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               🛠️ Configuración de Cobro (Administradora):
             </p>
             <form onSubmit={handleSaveConfig} className="space-y-2">
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-0.5">
+                  Precio mostrado (USD):
+                </label>
+                <input
+                  type="text"
+                  value={paymentConfig.usdPriceLabel}
+                  onChange={(e) => setPaymentConfig({ ...paymentConfig, usdPriceLabel: e.target.value })}
+                  placeholder="$1.99 USD"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-0.5">
+                  Precio mostrado (Mercado Pago ARS):
+                </label>
+                <input
+                  type="text"
+                  value={paymentConfig.arsPriceLabel}
+                  onChange={(e) => setPaymentConfig({ ...paymentConfig, arsPriceLabel: e.target.value })}
+                  placeholder="$3.999 ARS (Mercado Pago)"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
               <div>
                 <label className="text-[11px] text-slate-400 block mb-0.5">
                   Link o Alias de Mercado Pago:

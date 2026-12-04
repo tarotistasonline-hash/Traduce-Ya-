@@ -33,8 +33,8 @@ export interface PaymentConfig {
 }
 
 export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
-  usdPriceLabel: '$5 USD',
-  arsPriceLabel: 'o equivalente en tu moneda (Mercado Pago)',
+  usdPriceLabel: '$1.99 USD',
+  arsPriceLabel: '$3.999 ARS (Mercado Pago)',
   paypalAccount: 'https://paypal.me/margsaft/1.99',
   arsTarget: 'https://mpago.la/224fBsf',
   whatsappOrContact: '',
@@ -688,14 +688,24 @@ export function getPaymentConfig(): PaymentConfig {
         ? sanitizeEmail(rawContactEmail, DEFAULT_PAYMENT_CONFIG.contactEmail)
         : DEFAULT_PAYMENT_CONFIG.contactEmail;
 
+      const rawUsdLabel =
+        typeof parsed.usdPriceLabel === 'string' ? parsed.usdPriceLabel.trim() : '';
+      const isLegacyDefaultUsd = !parsed.configVersion && rawUsdLabel === '$5 USD';
+
+      const rawArsLabel =
+        typeof parsed.arsPriceLabel === 'string' ? parsed.arsPriceLabel.trim() : '';
+      const isLegacyDefaultArs =
+        (!parsed.configVersion || Number(parsed.configVersion) < 3) &&
+        rawArsLabel.toLowerCase().startsWith('o equivalente en tu moneda');
+
       return {
         usdPriceLabel:
-          typeof parsed.usdPriceLabel === 'string' && parsed.usdPriceLabel.trim()
-            ? parsed.usdPriceLabel.trim()
+          rawUsdLabel && !isLegacyDefaultUsd
+            ? rawUsdLabel
             : DEFAULT_PAYMENT_CONFIG.usdPriceLabel,
         arsPriceLabel:
-          typeof parsed.arsPriceLabel === 'string' && parsed.arsPriceLabel.trim()
-            ? parsed.arsPriceLabel.trim()
+          rawArsLabel && !isLegacyDefaultArs
+            ? rawArsLabel
             : DEFAULT_PAYMENT_CONFIG.arsPriceLabel,
         paypalAccount: savedPaypal,
         arsTarget: savedArs,
@@ -723,8 +733,8 @@ export function savePaymentConfig(config: Partial<PaymentConfig>): PaymentConfig
   const safePaypal = rawPaypal ? normalizePaypalTarget(rawPaypal) : DEFAULT_PAYMENT_CONFIG.paypalAccount;
 
   const sanitizedNext: PaymentConfig = {
-    usdPriceLabel: merged.usdPriceLabel || DEFAULT_PAYMENT_CONFIG.usdPriceLabel,
-    arsPriceLabel: merged.arsPriceLabel || DEFAULT_PAYMENT_CONFIG.arsPriceLabel,
+    usdPriceLabel: (merged.usdPriceLabel || '').trim() || DEFAULT_PAYMENT_CONFIG.usdPriceLabel,
+    arsPriceLabel: (merged.arsPriceLabel || '').trim() || DEFAULT_PAYMENT_CONFIG.arsPriceLabel,
     arsTarget: safeArs,
     paypalAccount: safePaypal,
     whatsappOrContact: merged.whatsappOrContact || '',
@@ -732,7 +742,10 @@ export function savePaymentConfig(config: Partial<PaymentConfig>): PaymentConfig
   };
 
   try {
-    localStorage.setItem(STORAGE_KEY_PAYMENT_CONFIG, JSON.stringify(sanitizedNext));
+    localStorage.setItem(
+      STORAGE_KEY_PAYMENT_CONFIG,
+      JSON.stringify({ ...sanitizedNext, configVersion: 3 })
+    );
   } catch (e) {
     console.warn('Failed to save payment config:', e);
   }

@@ -54,6 +54,7 @@ import {
   clearAdminSession,
   getAnalyticsOptOut,
   setAnalyticsOptOut,
+  getPaymentConfig,
   AdminStatusResponse,
 } from '../utils/licenseManager';
 import { translateText } from '../services/geminiService';
@@ -125,6 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const fullPassInputRef = useRef<HTMLInputElement | null>(null);
 
   const [userApiKeyInput, setUserApiKeyInput] = useState(getUserApiKey());
+  const paymentConfig = getPaymentConfig();
   const [savedApiKeyMsg, setSavedApiKeyMsg] = useState(false);
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [isTestingApi, setIsTestingApi] = useState(false);
@@ -542,7 +544,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              <strong className="text-emerald-300">Aclaración:</strong> No se cobra por frase individual. Dispones de <strong>{FREE_TRIAL_LIMIT} frases gratuitas de prueba por única vez</strong> para probar el traductor. Si deseas hablar sin interrupciones ni límites, puedes activar el Pase Ilimitado con un único pago de $5 USD (o equivalente en ARS).
+              <strong className="text-emerald-300">Aclaración:</strong> No se cobra por frase individual. Dispones de <strong>{FREE_TRIAL_LIMIT} frases gratuitas de prueba por única vez</strong> para probar el traductor. Si deseas hablar sin interrupciones ni límites, puedes activar el Pase Ilimitado con un único pago de {paymentConfig.usdPriceLabel} o {paymentConfig.arsPriceLabel}.
             </p>
             {onOpenPaywall && (
               <button
@@ -553,7 +555,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }}
                 className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 hover:text-amber-200 border border-amber-500/40 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm"
               >
-                <span>{isPro ? 'Ver detalles de Pase Ilimitado' : 'Ver frases gratis / Activar Pase ($5 USD)'}</span>
+                <span>
+                  {isPro
+                    ? 'Ver detalles de Pase Ilimitado'
+                    : `Ver frases gratis / Activar Pase (${paymentConfig.usdPriceLabel} · ${paymentConfig.arsPriceLabel.replace(/\s*\(Mercado Pago\)\s*$/i, '')})`}
+                </span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             )}
