@@ -47,6 +47,7 @@ export interface AdminStatusResponse {
   hasEnvPasscode: boolean;
   hasClaimedPasscode: boolean;
   needsSetup: boolean;
+  isSixDigitPin?: boolean;
   hasBiometricCred: boolean;
   isAuthenticated: boolean;
 }
@@ -257,6 +258,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusResponse> {
       hasEnvPasscode: false,
       hasClaimedPasscode: false,
       needsSetup: false,
+      isSixDigitPin: true,
       hasBiometricCred: hasLocalBiometricRegistered(),
       isAuthenticated: isAdminAuthenticated(),
     };
@@ -268,6 +270,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusResponse> {
     hasEnvPasscode: Boolean(data.hasEnvPasscode),
     hasClaimedPasscode: Boolean(data.hasClaimedPasscode),
     needsSetup: Boolean(data.needsSetup),
+    isSixDigitPin: data.isSixDigitPin !== false,
     hasBiometricCred: Boolean(data.hasBiometricCred),
     isAuthenticated: Boolean(data.isAuthenticated),
   };

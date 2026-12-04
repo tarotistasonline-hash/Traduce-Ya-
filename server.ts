@@ -248,13 +248,15 @@ app.get('/api/status', (req, res) => {
 
 // Admin Auth (6-digit PIN + Biometric WebAuthn) & Customer Code Verification Endpoints
 app.get('/api/admin/status', (req, res) => {
-  const hasEnvPasscode = Boolean(process.env.ADMIN_PASSCODE?.trim());
+  const envPasscode = process.env.ADMIN_PASSCODE?.trim() || '';
+  const hasEnvPasscode = Boolean(envPasscode);
   const hasClaimedPasscode = Boolean(readClaimedAdminHash());
   const webauthnCreds = getAllWebAuthnCredentials();
   return res.json({
     hasEnvPasscode,
     hasClaimedPasscode,
     needsSetup: !hasEnvPasscode && !hasClaimedPasscode,
+    isSixDigitPin: hasEnvPasscode ? /^\d{6}$/.test(envPasscode) : true,
     hasBiometricCred: webauthnCreds.length > 0,
     isAuthenticated: isVerifiedAdminRequest(req),
   });
@@ -262,7 +264,7 @@ app.get('/api/admin/status', (req, res) => {
 
 app.post('/api/admin/claim', (req, res) => {
   const ip = getClientIp(req);
-  const limit = checkRateLimit('admin-auth', ip, 5, 15 * 60 * 1000);
+  const limit = checkRateLimit('admin-auth', ip, 12, 15 * 60 * 1000);
   if (!limit.allowed) {
     return res.status(429).json({
       error: `Demasiados intentos. Espera ${limit.retryAfterSec} segundos antes de volver a intentar.`,
@@ -285,7 +287,7 @@ app.post('/api/admin/claim', (req, res) => {
 
 app.post('/api/admin/login', (req, res) => {
   const ip = getClientIp(req);
-  const limit = checkRateLimit('admin-auth', ip, 5, 15 * 60 * 1000);
+  const limit = checkRateLimit('admin-auth', ip, 12, 15 * 60 * 1000);
   if (!limit.allowed) {
     return res.status(429).json({
       error: `Demasiados intentos fallidos. Espera ${limit.retryAfterSec} segundos antes de reintentar.`,
@@ -435,7 +437,7 @@ app.post('/api/admin/codes', requireAdmin, (_req, res) => {
 
 app.post('/api/activate-code', (req, res) => {
   const ip = getClientIp(req);
-  const limit = checkRateLimit('activate-code', ip, 5, 15 * 60 * 1000);
+  const limit = checkRateLimit('activate-code', ip, 12, 15 * 60 * 1000);
   if (!limit.allowed) {
     return res.status(429).json({
       ok: false,

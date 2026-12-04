@@ -634,7 +634,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="Ingresa tu código de activación"
-                    className="flex-1 bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 uppercase font-mono"
+                    className="flex-1 bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
                   />
                   <button
                     type="submit"
@@ -714,22 +714,22 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                       <label className="block text-[10px] text-slate-400">
                         {adminStatus?.needsSetup
                           ? 'Primera vez: crea tu código secreto de 6 números:'
-                          : 'Ingresa tu código secreto de 6 números:'}
+                          : 'Ingresa tu código secreto de administradora:'}
                       </label>
                       <div className="flex gap-1.5">
                         <input
                           type="password"
-                          inputMode="numeric"
+                          inputMode={adminStatus?.needsSetup || adminStatus?.isSixDigitPin ? 'numeric' : 'text'}
                           pattern={adminStatus?.needsSetup ? '[0-9]{6}' : undefined}
-                          maxLength={adminStatus?.needsSetup ? 6 : 32}
+                          maxLength={adminStatus?.needsSetup ? 6 : 128}
                           value={adminPasscode}
                           onChange={(e) => setAdminPasscode(e.target.value)}
                           placeholder={
                             adminStatus?.needsSetup
                               ? 'Crear código (6 números)'
-                              : '•••••• (6 números)'
+                              : 'Código secreto'
                           }
-                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono tracking-widest"
+                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
                         />
                         <button
                           type="submit"

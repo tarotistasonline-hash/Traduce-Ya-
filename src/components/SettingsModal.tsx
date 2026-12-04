@@ -109,6 +109,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [adminStatus, setAdminStatus] = useState<AdminStatusResponse | null>(null);
   const [showAdminLoginBox, setShowAdminLoginBox] = useState(false);
   const [pinDigits, setPinDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [passcodeMode, setPasscodeMode] = useState<'pin' | 'full'>('pin');
+  const [fullPasscode, setFullPasscode] = useState('');
   const [showPinDigits, setShowPinDigits] = useState(false);
   const [pinShakeKey, setPinShakeKey] = useState(0);
   const [adminAuthLoading, setAdminAuthLoading] = useState(false);
@@ -120,6 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [bioStatusMsg, setBioStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [analyticsOptOut, setAnalyticsOptOutState] = useState(getAnalyticsOptOut);
   const pinInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const fullPassInputRef = useRef<HTMLInputElement | null>(null);
 
   const [userApiKeyInput, setUserApiKeyInput] = useState(getUserApiKey());
   const [savedApiKeyMsg, setSavedApiKeyMsg] = useState(false);
@@ -142,6 +145,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (!active) return;
       setAdminStatus(status);
       setIsAdmin(status.isAuthenticated);
+      if (status.isSixDigitPin === false) {
+        setPasscodeMode('full');
+      }
     });
     if (focusSection === 'apiKey') {
       setTimeout(() => {
@@ -156,9 +162,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const resetPinForm = (focusFirst = false) => {
     setPinDigits(['', '', '', '', '', '']);
+    setFullPasscode('');
     setAdminAuthError(null);
     if (focusFirst) {
-      setTimeout(() => pinInputRefs.current[0]?.focus(), 20);
+      setTimeout(() => {
+        if (passcodeMode === 'full') {
+          fullPassInputRef.current?.focus();
+        } else {
+          pinInputRefs.current[0]?.focus();
+        }
+      }, 20);
     }
   };
 
@@ -211,9 +224,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const submitSixDigitCode = async (code: string) => {
+  const submitAdminCode = async (rawCode: string, isPinMode: boolean) => {
     if (adminAuthLoading) return;
-    if (!/^\d{6}$/.test(code)) {
+    const code = rawCode.trim();
+    if (isPinMode && !/^\d{6}$/.test(code)) {
       const remaining = 6 - code.length;
       triggerPinError(
         'Código incompleto',
@@ -226,6 +240,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (firstEmptyIdx >= 0) {
         pinInputRefs.current[firstEmptyIdx]?.focus();
       }
+      return;
+    }
+
+    if (!isPinMode && !code) {
+      triggerPinError('Campo vacío', 'Ingresa tu código secreto de administradora.', false);
+      fullPassInputRef.current?.focus();
       return;
     }
 
@@ -247,12 +267,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       } else {
         triggerPinError(
           'Código incorrecto',
-          result.error || 'El código de 6 dígitos no coincide. Revisa los números e inténtalo nuevamente.'
+          result.error || 'El código ingresado no coincide. Revisa e inténtalo nuevamente.'
         );
-        setTimeout(() => {
-          pinInputRefs.current[5]?.focus();
-          pinInputRefs.current[5]?.select();
-        }, 30);
+        if (isPinMode) {
+          setTimeout(() => {
+            pinInputRefs.current[5]?.focus();
+            pinInputRefs.current[5]?.select();
+          }, 30);
+        } else {
+          setTimeout(() => {
+            fullPassInputRef.current?.focus();
+          }, 30);
+        }
       }
     } finally {
       setAdminAuthLoading(false);
@@ -261,15 +287,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await submitSixDigitCode(pinDigits.join(''));
+    if (passcodeMode === 'full') {
+      await submitAdminCode(fullPasscode, false);
+    } else {
+      await submitAdminCode(pinDigits.join(''), true);
+    }
   };
 
   const handleDigitChange = (idx: number, rawValue: string) => {
     if (adminAuthLoading) return;
+    const hadPriorError = Boolean(adminAuthError);
     const onlyDigits = rawValue.replace(/\D/g, '');
 
     if (rawValue !== '' && onlyDigits === '') {
-      triggerPinError('Solo números', 'Cada casilla acepta únicamente dígitos del 0 al 9.', false);
+      triggerPinError(
+        'Solo números en modo PIN',
+        'Si tu clave tiene letras o símbolos, toca "Clave completa" arriba.',
+        false
+      );
       return;
     }
 
@@ -283,8 +318,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (idx < 5) {
         pinInputRefs.current[idx + 1]?.focus();
       }
-      if (!adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
-        void submitSixDigitCode(next.join(''));
+      if (!hadPriorError && !adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
+        void submitAdminCode(next.join(''), true);
       }
       return;
     }
@@ -298,8 +333,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setPinDigits(next);
       const nextFocus = Math.min(5, idx + chars.length);
       pinInputRefs.current[nextFocus]?.focus();
-      if (!adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
-        void submitSixDigitCode(next.join(''));
+      if (!hadPriorError && !adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
+        void submitAdminCode(next.join(''), true);
       }
       return;
     }
@@ -312,8 +347,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       pinInputRefs.current[idx + 1]?.focus();
     }
 
-    if (onlyDigits && !adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
-      void submitSixDigitCode(next.join(''));
+    if (!hadPriorError && onlyDigits && !adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
+      void submitAdminCode(next.join(''), true);
     }
   };
 
@@ -344,15 +379,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleDigitPaste = (idx: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     if (adminAuthLoading) return;
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
-    if (!pasted) {
-      triggerPinError('Formato inválido', 'El texto pegado no contiene números.');
+    const rawPasted = e.clipboardData.getData('text').trim();
+    const pastedDigits = rawPasted.replace(/\D/g, '');
+    if (!pastedDigits || (rawPasted !== pastedDigits && rawPasted.length >= 4)) {
+      setPasscodeMode('full');
+      setFullPasscode(rawPasted);
+      setAdminAuthError(null);
       return;
     }
     setAdminAuthError(null);
     const next = [...pinDigits];
-    const chars = pasted.slice(0, 6).split('');
-    const startIdx = pasted.length >= 6 ? 0 : idx;
+    const chars = pastedDigits.slice(0, 6).split('');
+    const startIdx = pastedDigits.length >= 6 ? 0 : idx;
     chars.forEach((ch, offset) => {
       if (startIdx + offset < 6) {
         next[startIdx + offset] = ch;
@@ -362,7 +400,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const targetIdx = Math.min(5, startIdx + chars.length - 1);
     pinInputRefs.current[targetIdx]?.focus();
     if (!adminStatus?.needsSetup && next.every((d) => /^\d$/.test(d))) {
-      void submitSixDigitCode(next.join(''));
+      void submitAdminCode(next.join(''), true);
     }
   };
 
@@ -804,30 +842,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           : ''
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <label className="text-[11px] font-semibold text-slate-200">
                           {adminStatus?.needsSetup
-                            ? 'Primera vez: crea tu código de 6 dígitos'
-                            : 'Validación de acceso (6 dígitos)'}
+                            ? 'Primera vez: crea tu código secreto'
+                            : 'Validación de acceso creadora'}
                         </label>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
-                              adminAuthError
-                                ? 'text-rose-300 bg-rose-500/15 border-rose-500/40'
-                                : pinDigits.filter(Boolean).length === 6
-                                ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'
-                                : 'text-slate-400 bg-slate-900 border-slate-700'
-                            }`}
-                          >
-                            {pinDigits.filter(Boolean).length}/6
-                          </span>
+                        <div className="flex items-center gap-1.5">
+                          {!adminStatus?.needsSetup && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdminAuthError(null);
+                                setPasscodeMode((m) => (m === 'pin' ? 'full' : 'pin'));
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-amber-300 transition"
+                            >
+                              {passcodeMode === 'pin' ? 'Clave completa' : 'PIN 6 dígitos'}
+                            </button>
+                          )}
+                          {passcodeMode === 'pin' && (
+                            <span
+                              className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                adminAuthError
+                                  ? 'text-rose-300 bg-rose-500/15 border-rose-500/40'
+                                  : pinDigits.filter(Boolean).length === 6
+                                  ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'
+                                  : 'text-slate-400 bg-slate-900 border-slate-700'
+                              }`}
+                            >
+                              {pinDigits.filter(Boolean).length}/6
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => setShowPinDigits((v) => !v)}
                             className="p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
-                            title={showPinDigits ? 'Ocultar dígitos' : 'Ver dígitos'}
-                            aria-label={showPinDigits ? 'Ocultar dígitos' : 'Ver dígitos'}
+                            title={showPinDigits ? 'Ocultar código' : 'Ver código'}
+                            aria-label={showPinDigits ? 'Ocultar código' : 'Ver código'}
                           >
                             {showPinDigits ? (
                               <EyeOff className="w-3.5 h-3.5" />
@@ -838,48 +890,74 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
                       </div>
 
-                      {/* 6-Digit PIN Boxes */}
-                      <div
-                        key={pinShakeKey}
-                        className={`grid grid-cols-6 gap-1.5 ${
-                          adminAuthError ? 'animate-pin-shake' : ''
-                        }`}
-                      >
-                        {pinDigits.map((digit, idx) => {
-                          const isBoxError =
-                            Boolean(adminAuthError) &&
-                            (!adminAuthError?.highlightEmptyOnly || !digit);
-                          return (
-                            <input
-                              key={idx}
-                              ref={(el) => {
-                                pinInputRefs.current[idx] = el;
-                              }}
-                              type={showPinDigits ? 'text' : 'password'}
-                              inputMode="numeric"
-                              pattern="[0-9]*"
-                              maxLength={6}
-                              autoComplete="one-time-code"
-                              disabled={adminAuthLoading}
-                              value={digit}
-                              onChange={(e) => handleDigitChange(idx, e.target.value)}
-                              onKeyDown={(e) => handleDigitKeyDown(idx, e)}
-                              onPaste={(e) => handleDigitPaste(idx, e)}
-                              onFocus={(e) => e.target.select()}
-                              aria-label={`Dígito ${idx + 1} de 6`}
-                              aria-invalid={isBoxError}
-                              placeholder="•"
-                              className={`w-full h-10 text-center text-base font-mono font-bold rounded-xl border transition-all focus:outline-none disabled:opacity-50 ${
-                                isBoxError
-                                  ? 'bg-rose-950/60 border-rose-500 text-rose-100 placeholder-rose-400/70 ring-2 ring-rose-500/30 focus:border-rose-400'
-                                  : digit
-                                  ? 'bg-slate-900 border-amber-400/70 text-amber-200 focus:border-amber-300 focus:ring-2 focus:ring-amber-400/30'
-                                  : 'bg-slate-900 border-slate-700 text-white placeholder-slate-600 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
+                      {passcodeMode === 'pin' ? (
+                        <div
+                          key={pinShakeKey}
+                          className={`grid grid-cols-6 gap-1.5 ${
+                            adminAuthError ? 'animate-pin-shake' : ''
+                          }`}
+                        >
+                          {pinDigits.map((digit, idx) => {
+                            const isBoxError =
+                              Boolean(adminAuthError) &&
+                              (!adminAuthError?.highlightEmptyOnly || !digit);
+                            return (
+                              <input
+                                key={idx}
+                                ref={(el) => {
+                                  pinInputRefs.current[idx] = el;
+                                }}
+                                type={showPinDigits ? 'text' : 'password'}
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                maxLength={6}
+                                autoComplete="one-time-code"
+                                disabled={adminAuthLoading}
+                                value={digit}
+                                onChange={(e) => handleDigitChange(idx, e.target.value)}
+                                onKeyDown={(e) => handleDigitKeyDown(idx, e)}
+                                onPaste={(e) => handleDigitPaste(idx, e)}
+                                onFocus={(e) => e.target.select()}
+                                aria-label={`Dígito ${idx + 1} de 6`}
+                                aria-invalid={isBoxError}
+                                placeholder="•"
+                                className={`w-full h-10 text-center text-base font-mono font-bold rounded-xl border transition-all focus:outline-none disabled:opacity-50 ${
+                                  isBoxError
+                                    ? 'bg-rose-950/60 border-rose-500 text-rose-100 placeholder-rose-400/70 ring-2 ring-rose-500/30 focus:border-rose-400'
+                                    : digit
+                                    ? 'bg-slate-900 border-amber-400/70 text-amber-200 focus:border-amber-300 focus:ring-2 focus:ring-amber-400/30'
+                                    : 'bg-slate-900 border-slate-700 text-white placeholder-slate-600 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <input
+                          ref={fullPassInputRef}
+                          type={showPinDigits ? 'text' : 'password'}
+                          maxLength={128}
+                          disabled={adminAuthLoading}
+                          value={fullPasscode}
+                          onChange={(e) => {
+                            setAdminAuthError(null);
+                            setFullPasscode(e.target.value);
+                          }}
+                          placeholder="Ingresa tu clave secreta completa"
+                          autoComplete="current-password"
+                          className={`w-full h-10 px-3 text-sm font-mono rounded-xl border transition-all focus:outline-none disabled:opacity-50 ${
+                            adminAuthError
+                              ? 'bg-rose-950/60 border-rose-500 text-rose-100 placeholder-rose-400/70 ring-2 ring-rose-500/30 focus:border-rose-400'
+                              : 'bg-slate-900 border-slate-700 text-white placeholder-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25'
+                          }`}
+                        />
+                      )}
+
+                      {adminStatus?.hasEnvPasscode && (
+                        <p className="text-[10px] text-slate-400 leading-snug">
+                          La clave activa está configurada en Secrets (<code className="text-amber-300">ADMIN_PASSCODE</code>).
+                        </p>
+                      )}
 
                       {adminAuthError && (
                         <div
@@ -896,7 +974,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       )}
 
                       <div className="flex gap-1.5">
-                        {pinDigits.some(Boolean) && (
+                        {(passcodeMode === 'full' ? Boolean(fullPasscode) : pinDigits.some(Boolean)) && (
                           <button
                             type="button"
                             disabled={adminAuthLoading}
