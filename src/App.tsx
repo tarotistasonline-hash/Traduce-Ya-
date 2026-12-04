@@ -530,7 +530,7 @@ export default function App() {
             if (isContinuousRef.current && activeSpeakerRef.current === null) {
               handleStartListeningRef.current(nextSpeaker);
             }
-          }, settings.autoSpeak ? 450 : 1200);
+          }, settings.autoSpeak ? 350 : 450);
         }
       } catch (err: any) {
         console.warn('Translation workflow notice:', err);
@@ -691,7 +691,7 @@ export default function App() {
             if (isContinuousRef.current && activeSpeakerRef.current === null) {
               handleStartListeningRef.current(nextSpeaker);
             }
-          }, settings.autoSpeak ? 450 : 1200);
+          }, settings.autoSpeak ? 350 : 450);
         }
       } catch (err: any) {
         console.warn('[App:handleProcessAudio] Audio translation notice:', err);

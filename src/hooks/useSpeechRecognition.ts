@@ -35,7 +35,7 @@ export function useSpeechRecognition({
   onAudioRecorded,
   onEnd,
   onError,
-  silenceTimeoutMs = 1050,
+  silenceTimeoutMs = 750,
   noiseFilter = true,
 }: UseSpeechRecognitionOptions) {
   const [isListening, setIsListening] = useState(false);
@@ -75,6 +75,9 @@ export function useSpeechRecognition({
   const vadSilenceTimerRef = useRef<any>(null);
   const cleanupFallbackTimerRef = useRef<any>(null);
   const hasSpokenAudioRef = useRef(false);
+  const noiseFloorRef = useRef(2);
+  const peakLevelRef = useRef(0);
+  const lastSpeechAtRef = useRef(0);
   const listeningStartedAtRef = useRef(0);
   const isStoppingRef = useRef(false);
 
@@ -200,7 +203,7 @@ export function useSpeechRecognition({
       }
       cleanupFallbackTimerRef.current = setTimeout(() => {
         cleanupAudioStream();
-      }, 900);
+      }, 450);
     } else {
       cleanupAudioStream();
     }
@@ -220,6 +223,9 @@ export function useSpeechRecognition({
     hasDispatchedRef.current = false;
     hasSpeechApiResultsRef.current = false;
     hasSpokenAudioRef.current = false;
+    noiseFloorRef.current = 2;
+    peakLevelRef.current = 0;
+    lastSpeechAtRef.current = 0;
     listeningStartedAtRef.current = Date.now();
     audioChunksRef.current = [];
     setInterimText('');
@@ -348,25 +354,41 @@ export function useSpeechRecognition({
             setAudioLevel(level);
 
             const elapsedMs = Date.now() - listeningStartedAtRef.current;
-            const speechThreshold = 5;
-            const silenceFloor = 3;
+
+            // Adaptive ambient noise floor so background hum never blocks silence detection
+            if (!hasSpokenAudioRef.current && elapsedMs < 350) {
+              noiseFloorRef.current = Math.min(18, noiseFloorRef.current * 0.75 + level * 0.25);
+            } else if (level <= noiseFloorRef.current + 3) {
+              noiseFloorRef.current = Math.max(1, Math.min(18, noiseFloorRef.current * 0.92 + level * 0.08));
+            }
+
+            const speechThreshold = Math.max(6, Math.round(noiseFloorRef.current + 6));
+            const silenceThreshold = Math.max(noiseFloorRef.current + 3, Math.round(peakLevelRef.current * 0.28));
 
             if (level >= speechThreshold) {
               hasSpokenAudioRef.current = true;
+              lastSpeechAtRef.current = Date.now();
+              if (level > peakLevelRef.current) {
+                peakLevelRef.current = level;
+              }
               if (vadSilenceTimerRef.current) {
                 clearTimeout(vadSilenceTimerRef.current);
                 vadSilenceTimerRef.current = null;
               }
-            } else if (hasSpokenAudioRef.current && elapsedMs > 1200 && level < silenceFloor) {
+            } else if (
+              hasSpokenAudioRef.current &&
+              elapsedMs > 700 &&
+              (level <= silenceThreshold || Date.now() - lastSpeechAtRef.current > 1400)
+            ) {
               if (!vadSilenceTimerRef.current && !hasSpeechApiResultsRef.current) {
                 vadSilenceTimerRef.current = setTimeout(() => {
                   if (!hasDispatchedRef.current && !isStoppingRef.current) {
                     stopListening();
                     onEndRef.current?.();
                   }
-                }, 1400);
+                }, 750);
               }
-            } else if (elapsedMs > 16000 && !hasSpeechApiResultsRef.current && !hasDispatchedRef.current && !isStoppingRef.current) {
+            } else if (elapsedMs > 12000 && !hasSpeechApiResultsRef.current && !hasDispatchedRef.current && !isStoppingRef.current) {
               // Safety cap so continuous/manual capture never hangs indefinitely on noisy mics
               stopListening();
               onEndRef.current?.();
@@ -424,7 +446,7 @@ export function useSpeechRecognition({
           };
 
           mediaRecorderRef.current = recorder;
-          recorder.start(400);
+          recorder.start(250);
         }
       } catch (err) {
         console.warn('MediaRecorder init:', err);
@@ -475,13 +497,14 @@ export function useSpeechRecognition({
             setInterimText(combinedText);
             onResultRef.current(combinedText, !finalSegment);
 
-            // Reset silence timer: when speaker stops talking, finalize
+            // Dispatch quickly once browser marks a final segment, or wait silenceTimeoutMs on open interim
             clearSilenceTimer();
+            const waitMs = !interim.trim() && finalSegment.trim() ? Math.min(silenceTimeoutMs, 380) : silenceTimeoutMs;
             silenceTimerRef.current = setTimeout(() => {
               finishUtterance();
               stopListening();
               onEndRef.current?.();
-            }, silenceTimeoutMs);
+            }, waitMs);
           }
         };
 

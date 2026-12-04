@@ -102,6 +102,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   React.useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    setPaymentConfig(getPaymentConfig());
     setIsOwner(isAdminAuthenticated());
     fetchAdminStatus().then((status) => {
       if (!active) return;
@@ -416,13 +417,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         <div className="my-3 p-3.5 rounded-2xl bg-slate-950/75 border border-slate-800 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
             <CreditCard className="w-4 h-4 text-cyan-400" />
-            <span>Activa tu Pase en 2 pasos con Mercado Pago</span>
+            <span>Activa tu Pase con Mercado Pago o PayPal</span>
           </div>
 
-          {/* Step 1: Pay with Mercado Pago */}
+          {/* Step 1: Pay with Mercado Pago or PayPal */}
           <div className="space-y-2 text-xs">
             <p className="text-[11px] font-semibold text-slate-300">
-              1. Realiza el pago único de {paymentConfig.usdPriceLabel} ({paymentConfig.arsPriceLabel}):
+              1. Elige tu medio de pago preferido:
             </p>
 
             <div className="p-3 rounded-xl bg-slate-900 border border-cyan-500/30 flex items-center justify-between gap-2">
@@ -465,13 +466,17 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               )}
             </div>
 
-            {/* Optional PayPal if enabled later by owner */}
+            {/* PayPal International Link */}
             {paymentConfig.paypalAccount.trim() && (
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+              <div className="p-3 rounded-xl bg-slate-900 border border-blue-500/30 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-blue-300">PayPal Personal (USD)</p>
-                  <p className="text-xs text-slate-200 font-mono truncate">
-                    {paymentConfig.paypalAccount}
+                  <p className="text-xs font-bold text-blue-300">PayPal (Internacional)</p>
+                  <p className="text-[11px] text-slate-300 truncate">
+                    {isPaypalLink
+                      ? /\/1\.99(?:\b|$)/.test(paymentConfig.paypalAccount)
+                        ? 'Tarjeta o saldo PayPal ($1.99 USD)'
+                        : 'Tarjeta o saldo PayPal (USD)'
+                      : paymentConfig.paypalAccount}
                   </p>
                 </div>
                 {isPaypalLink ? (
@@ -479,10 +484,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                     href={safePaypalHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/40 text-blue-200 text-[11px] font-bold flex items-center gap-1 shrink-0 transition"
+                    className="px-3 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition shadow-md shadow-blue-500/20"
                   >
-                    <span>Ir a PayPal</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <span>Pagar con PayPal</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 ) : (
                   <button
@@ -507,10 +512,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             )}
           </div>
 
-          {/* Step 2: Enter Mercado Pago Operation Number */}
+          {/* Step 2: Enter Mercado Pago Operation Number or send receipt */}
           <form onSubmit={handleVerifyOperation} className="space-y-2 pt-1 border-t border-slate-800/80">
             <label className="text-[11px] font-semibold text-slate-200 block">
-              2. Ingresa tu <span className="text-amber-300">Número de operación</span> de Mercado Pago para desbloquear:
+              2. Ingresa tu <span className="text-amber-300">Número de operación</span> de Mercado Pago (o envía tu comprobante de PayPal por email):
             </label>
             <div className="relative">
               <Receipt className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-amber-400" />
@@ -891,13 +896,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               </div>
               <div>
                 <label className="text-[11px] text-slate-400 block mb-0.5">
-                  Email de PayPal o enlace PayPal.me (opcional, vacío = oculto):
+                  Email o enlace PayPal.me:
                 </label>
                 <input
                   type="text"
                   value={paymentConfig.paypalAccount}
                   onChange={(e) => setPaymentConfig({ ...paymentConfig, paypalAccount: e.target.value })}
-                  placeholder="Opcional (ej: https://paypal.me/...)"
+                  placeholder="https://paypal.me/margsaft/1.99"
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                 />
               </div>

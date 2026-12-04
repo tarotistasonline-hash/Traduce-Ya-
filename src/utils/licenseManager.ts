@@ -35,7 +35,7 @@ export interface PaymentConfig {
 export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
   usdPriceLabel: '$5 USD',
   arsPriceLabel: 'o equivalente en tu moneda (Mercado Pago)',
-  paypalAccount: '', // Oculto por ahora hasta que la dueña decida habilitar PayPal
+  paypalAccount: 'https://paypal.me/margsaft/1.99',
   arsTarget: 'https://mpago.la/224fBsf',
   whatsappOrContact: '',
   contactEmail: 'azulbaires@gmail.com',
@@ -645,6 +645,23 @@ export function setPaymentUrl(url: string): void {
   }
 }
 
+function normalizePaypalTarget(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^(https?:)?\/\//i.test(trimmed)) {
+    const withHttps = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
+    return isValidHttpUrl(withHttps) ? withHttps : '';
+  }
+  if (/^(www\.)?paypal\.(me|com)\//i.test(trimmed)) {
+    const withHttps = `https://${trimmed}`;
+    return isValidHttpUrl(withHttps) ? withHttps : '';
+  }
+  if (trimmed.toLowerCase().includes(':')) {
+    return isValidHttpUrl(trimmed) ? trimmed : '';
+  }
+  return sanitizeEmail(trimmed, '');
+}
+
 export function getPaymentConfig(): PaymentConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PAYMENT_CONFIG);
@@ -652,11 +669,7 @@ export function getPaymentConfig(): PaymentConfig {
       const parsed = JSON.parse(raw);
       const rawPaypal = typeof parsed.paypalAccount === 'string' ? parsed.paypalAccount.trim() : '';
       const savedPaypal = rawPaypal
-        ? rawPaypal.startsWith('http') || /^paypal\./i.test(rawPaypal)
-          ? isValidHttpUrl(rawPaypal)
-            ? rawPaypal
-            : ''
-          : sanitizeEmail(rawPaypal, '')
+        ? normalizePaypalTarget(rawPaypal)
         : DEFAULT_PAYMENT_CONFIG.paypalAccount;
 
       const rawArs = typeof parsed.arsTarget === 'string' ? parsed.arsTarget.trim() : '';
@@ -704,13 +717,7 @@ export function savePaymentConfig(config: Partial<PaymentConfig>): PaymentConfig
     : DEFAULT_PAYMENT_CONFIG.arsTarget;
 
   const rawPaypal = typeof merged.paypalAccount === 'string' ? merged.paypalAccount.trim() : '';
-  const safePaypal = !rawPaypal
-    ? ''
-    : rawPaypal.toLowerCase().includes(':')
-    ? isValidHttpUrl(rawPaypal)
-      ? rawPaypal
-      : ''
-    : sanitizeEmail(rawPaypal, '');
+  const safePaypal = rawPaypal ? normalizePaypalTarget(rawPaypal) : DEFAULT_PAYMENT_CONFIG.paypalAccount;
 
   const sanitizedNext: PaymentConfig = {
     usdPriceLabel: merged.usdPriceLabel || DEFAULT_PAYMENT_CONFIG.usdPriceLabel,

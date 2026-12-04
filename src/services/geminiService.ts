@@ -136,7 +136,7 @@ export async function translateText(
           headers: getAuthHeaders(),
           body: requestBody,
         },
-        18000
+        10500
       );
 
       return await parseResponseSafely(res);
@@ -149,8 +149,7 @@ export async function translateText(
         );
       }
       if (attempt === 0) {
-        // Automatic brief backoff retry on transient glitch
-        await new Promise((r) => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 150));
         continue;
       }
     }
@@ -218,7 +217,7 @@ export async function translateAudioBlob(
           headers: getAuthHeaders(),
           body: payload,
         },
-        26000
+        14000
       );
 
       const data = await parseResponseSafely(res);
@@ -238,7 +237,7 @@ export async function translateAudioBlob(
         );
       }
       if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 150));
         continue;
       }
     }
@@ -260,7 +259,7 @@ export async function generateAiSpeech(
         headers: getAuthHeaders(),
         body: JSON.stringify({ text, voiceName }),
       },
-      8000
+      5500
     );
 
     if (!res.ok) return null;

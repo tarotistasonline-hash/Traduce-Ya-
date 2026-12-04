@@ -223,6 +223,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   ]);
 }
 
+async function runWithAbortTimeout<T>(
+  ms: number,
+  label: string,
+  task: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error(`${label} timed out after ${ms}ms`)), ms);
+  try {
+    return await withTimeout(task(controller.signal), ms + 150, label);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Health check / status
 app.get('/api/status', (req, res) => {
   res.json({
@@ -587,61 +601,94 @@ app.post('/api/translate', async (req, res) => {
     }
 
     const { text, fromLang, toLang, tone } = bodyCheck;
-    const startedAt = Date.now();
     const prompt = `Real-time spoken interpreter (${tone}). Translate from ${fromLang} to ${toLang}:
 "${text}"
 
 Return ONLY compact JSON:
-{"translatedText":"natural spoken translation","detectedLanguage":"Spanish name of source language (e.g. Español, Inglés)","phonetic":"phonetic hint if non-Latin else empty string","nuance":null,"alternatives":["1 brief natural alternative"]}`;
+{"translatedText":"natural translation","detectedLanguage":"source language in Spanish","phonetic":"phonetic hint if non-Latin else empty string","nuance":null,"alternatives":["1 short alternative"]}`;
+
+    const runLiteWithSignal = (signal: AbortSignal) =>
+      ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+          abortSignal: signal,
+        },
+      });
+
+    // Hedged execution: 1 request in normal cases; if primary stalls past 2.6s or fails early,
+    // launch backup cleanly while keeping primary alive up to 8s and aborting the slower call.
+    const primaryCtrl = new AbortController();
+    const backupCtrl = new AbortController();
+    const hardTimeoutMs = 8500;
+    const hedgeDelayMs = 2600;
 
     let response;
     try {
-      response = await withTimeout(
+      let settled = false;
+      let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+      let hardTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const primaryPromise = runLiteWithSignal(primaryCtrl.signal).then((res) => {
+        settled = true;
+        backupCtrl.abort();
+        return res;
+      });
+
+      const backupPromise = new Promise<any>((resolve, reject) => {
+        const startBackup = () => {
+          if (settled) return reject(new Error('Primary already settled'));
+          runLiteWithSignal(backupCtrl.signal)
+            .then((res) => {
+              settled = true;
+              primaryCtrl.abort();
+              resolve(res);
+            })
+            .catch(reject);
+        };
+        hedgeTimer = setTimeout(startBackup, hedgeDelayMs);
+        primaryPromise.catch(() => {
+          if (hedgeTimer) {
+            clearTimeout(hedgeTimer);
+            hedgeTimer = null;
+          }
+          startBackup();
+        });
+      });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        hardTimer = setTimeout(() => {
+          primaryCtrl.abort();
+          backupCtrl.abort();
+          reject(new Error('translate hedged timed out'));
+        }, hardTimeoutMs);
+      });
+
+      try {
+        response = await Promise.race([
+          Promise.any([primaryPromise, backupPromise]),
+          timeoutPromise,
+        ]);
+      } finally {
+        if (hedgeTimer) clearTimeout(hedgeTimer);
+        if (hardTimer) clearTimeout(hardTimer);
+      }
+    } catch {
+      console.warn('gemini-3.1-flash-lite translate fallback to gemini-4-hydrogen');
+      response = await runWithAbortTimeout(4500, 'gemini-4-hydrogen translate', (abortSignal) =>
         ai.models.generateContent({
-          model: 'gemini-3.1-flash-lite',
+          model: 'gemini-4-hydrogen',
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
-            temperature: 0.2,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
           },
-        }),
-        8500,
-        'gemini-3.1-flash-lite translate'
+        })
       );
-    } catch (primaryErr: any) {
-      console.warn('gemini-3.1-flash-lite translate fallback to gemini-4-hydrogen');
-      try {
-        response = await withTimeout(
-          ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
-            contents: prompt,
-            config: {
-              responseMimeType: 'application/json',
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            },
-          }),
-          8000,
-          'gemini-4-hydrogen translate'
-        );
-      } catch (fallbackErr: any) {
-        if (
-          (isUnavailableError(fallbackErr) || isUnavailableError(primaryErr)) &&
-          Date.now() - startedAt < 9000
-        ) {
-          await new Promise((r) => setTimeout(r, 350));
-          response = await withTimeout(
-            ai.models.generateContent({
-              model: 'gemini-3.1-flash-lite',
-              contents: prompt,
-              config: { responseMimeType: 'application/json', temperature: 0.2 },
-            }),
-            7000,
-            'gemini-3.1-flash-lite retry'
-          );
-        } else {
-          throw fallbackErr;
-        }
-      }
     }
 
     const rawText = response.text || '{}';
@@ -1061,9 +1108,9 @@ Return ONLY compact JSON:
     let usedTranscribeOnly = false;
     let lastError: any = null;
 
-    // 1. Primary: Fast multimodal transcription + translation with gemini-3.1-flash-lite
+    // 1. Primary: Fast multimodal transcription + translation with gemini-3.1-flash-lite (MINIMAL thinking, 7.5s max)
     try {
-      response = await withTimeout(
+      response = await runWithAbortTimeout(7500, 'gemini-3.1-flash-lite audio', (abortSignal) =>
         ai.models.generateContent({
           model: 'gemini-3.1-flash-lite',
           contents: {
@@ -1072,10 +1119,10 @@ Return ONLY compact JSON:
           config: {
             responseMimeType: 'application/json',
             temperature: 0.1,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            abortSignal,
           },
-        }),
-        8500,
-        'gemini-3.1-flash-lite audio'
+        })
       );
     } catch (primaryErr: any) {
       lastError = primaryErr;
@@ -1087,15 +1134,16 @@ Return ONLY compact JSON:
           fromLang && fromLang !== 'Auto-detect'
             ? `Transcribe all spoken words accurately (expected language: ${fromLang}). Return ONLY the spoken words, or an empty string if completely silent.`
             : 'Transcribe all spoken words accurately in their original language. Return ONLY the spoken words, or an empty string if completely silent.';
-        response = await withTimeout(
+        response = await runWithAbortTimeout(6500, 'gemini-3.5-transcribe audio', (abortSignal) =>
           ai.models.generateContent({
             model: 'gemini-3.5-transcribe',
             contents: {
               parts: [audioPart, { text: transcribePrompt }],
             },
-          }),
-          8000,
-          'gemini-3.5-transcribe audio'
+            config: {
+              abortSignal,
+            },
+          })
         );
         usedTranscribeOnly = true;
       } catch (transcribeErr: any) {
@@ -1104,7 +1152,7 @@ Return ONLY compact JSON:
 
         // 3. Fallback 2: gemini-4-hydrogen multimodal audio (no deprecated temperature)
         try {
-          response = await withTimeout(
+          response = await runWithAbortTimeout(5500, 'gemini-4-hydrogen audio', (abortSignal) =>
             ai.models.generateContent({
               model: 'gemini-4-hydrogen',
               contents: {
@@ -1113,10 +1161,9 @@ Return ONLY compact JSON:
               config: {
                 responseMimeType: 'application/json',
                 thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal,
               },
-            }),
-            7500,
-            'gemini-4-hydrogen audio'
+            })
           );
         } catch (hydrogenErr: any) {
           lastError = hydrogenErr;
@@ -1183,27 +1230,29 @@ Return ONLY compact JSON:
 Return ONLY compact JSON: {"translatedText":"natural translation","detectedLanguage":"Spanish name of source language","phonetic":""}`;
         let trRes: any = null;
         try {
-          trRes = await withTimeout(
+          trRes = await runWithAbortTimeout(3000, 'audio-post-translate lite', (abortSignal) =>
             ai.models.generateContent({
               model: 'gemini-3.1-flash-lite',
               contents: translatePrompt,
-              config: { responseMimeType: 'application/json', temperature: 0.2 },
-            }),
-            7000,
-            'audio-post-translate lite'
+              config: {
+                responseMimeType: 'application/json',
+                temperature: 0.2,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                abortSignal,
+              },
+            })
           );
         } catch {
-          trRes = await withTimeout(
+          trRes = await runWithAbortTimeout(3500, 'audio-post-translate hydrogen', (abortSignal) =>
             ai.models.generateContent({
               model: 'gemini-4-hydrogen',
               contents: translatePrompt,
               config: {
                 responseMimeType: 'application/json',
                 thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal,
               },
-            }),
-            6000,
-            'audio-post-translate hydrogen'
+            })
           );
         }
         const trRaw = (trRes?.text || '').replace(/```json/g, '').replace(/```/g, '').trim();
