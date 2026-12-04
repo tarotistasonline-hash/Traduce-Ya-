@@ -134,6 +134,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   React.useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    setUserApiKeyInput(getUserApiKey());
+    setApiKeyError(null);
+    setSavedApiKeyMsg(false);
     setIsAdmin(isAdminAuthenticated());
     fetchAdminStatus().then((status) => {
       if (!active) return;
@@ -543,7 +546,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <ol className="list-decimal list-inside space-y-1 text-slate-300">
                 <li>Toca el botón de abajo para abrir <strong>Google AI Studio</strong> e inicia sesión con tu cuenta de Gmail/Google.</li>
                 <li>Toca <strong>&quot;Create API key&quot;</strong> (si te pide elegir proyecto, toca crear uno nuevo o elige el que aparece).</li>
-                <li>Copia el código largo que empieza con <code className="text-indigo-200">AIza...</code>, vuelve aquí, pégalo abajo y toca <strong>Guardar</strong>.</li>
+                <li>Copia el código completo generado por Google (puede empezar con <code className="text-indigo-200">AQ...</code>, <code className="text-indigo-200">AIza...</code> u otro código largo), vuelve aquí, pégalo abajo y toca <strong>Guardar</strong>.</li>
               </ol>
               <div className="flex flex-col sm:flex-row gap-2">
                 {onOpenApiKeyGuide && (
@@ -574,7 +577,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <input
                 ref={apiKeyInputRef}
                 type="password"
-                placeholder="AIzaSy..."
+                placeholder="Pega tu API Key aquí (ej: AQ... o AIza...)"
                 value={userApiKeyInput}
                 onChange={(e) => setUserApiKeyInput(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
@@ -583,7 +586,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const result = setUserApiKey(userApiKeyInput);
+                    const trimmedKey = userApiKeyInput.trim();
+                    if (!trimmedKey) {
+                      setApiKeyError('El campo está vacío. Pega primero tu clave de Google AI Studio.');
+                      setSavedApiKeyMsg(false);
+                      apiKeyInputRef.current?.focus();
+                      return;
+                    }
+                    const result = setUserApiKey(trimmedKey);
                     if (!result.ok) {
                       setApiKeyError(result.error || 'Formato de API Key inválido.');
                       setSavedApiKeyMsg(false);

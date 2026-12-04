@@ -103,6 +103,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     if (!isOpen) return;
     let active = true;
     setPaymentConfig(getPaymentConfig());
+    setApiKeyInput(getUserApiKey());
+    setApiKeyError('');
+    setApiKeySavedMsg(false);
     setIsOwner(isAdminAuthenticated());
     fetchAdminStatus().then((status) => {
       if (!active) return;
@@ -768,7 +771,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <p className="font-bold text-indigo-200">¿Cómo conseguir tu clave gratis en 30 segundos?</p>
                 <ol className="list-decimal list-inside space-y-1">
                   <li>Toca el botón de abajo e inicia sesión con tu cuenta de Gmail/Google.</li>
-                  <li>Presiona <strong>&quot;Create API key&quot;</strong> (si pide proyecto, crea uno nuevo) y copia el código que empieza con <code className="text-indigo-200">AIza...</code>.</li>
+                  <li>Presiona <strong>&quot;Create API key&quot;</strong> (si pide proyecto, crea uno nuevo) y copia el código completo generado (ej. <code className="text-indigo-200">AQ...</code> o <code className="text-indigo-200">AIza...</code>).</li>
                   <li>Pégalo aquí abajo y toca <strong>Usar mi clave</strong>.</li>
                 </ol>
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -798,7 +801,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               <div className="space-y-2">
                 <input
                   type="password"
-                  placeholder="AIzaSy..."
+                  placeholder="Pega tu API Key aquí (ej: AQ... o AIza...)"
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-indigo-500/40 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 font-mono"
@@ -807,7 +810,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const res = setUserApiKey(apiKeyInput);
+                      const trimmedKey = apiKeyInput.trim();
+                      if (!trimmedKey) {
+                        setApiKeyError('El campo está vacío. Pega primero tu clave de Google AI Studio.');
+                        setApiKeySavedMsg(false);
+                        return;
+                      }
+                      const res = setUserApiKey(trimmedKey);
                       if (!res.ok) {
                         setApiKeyError(res.error || 'Formato inválido de API Key.');
                         setApiKeySavedMsg(false);

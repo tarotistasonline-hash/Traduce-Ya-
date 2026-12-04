@@ -37,6 +37,6 @@ export function sanitizeEmail(rawEmail: string | undefined | null, fallback: str
 }
 
 export function isValidGeminiApiKeyFormat(rawKey: string | undefined | null): boolean {
-  const trimmed = String(rawKey || '').trim();
-  return /^AIza[0-9A-Za-z_-]{20,100}$/.test(trimmed);
+  const trimmed = String(rawKey || '').trim().replace(/^["']|["']$/g, '').trim();
+  return /^[0-9A-Za-z._-]{20,256}$/.test(trimmed) && !/(.)\1{11,}/.test(trimmed);
 }

@@ -562,10 +562,13 @@ export function validateCustomGeminiKey(
   if (typeof rawKey !== 'string') {
     return { ok: false, error: 'Formato inválido de API Key.' };
   }
-  const clean = rawKey.trim();
+  const clean = rawKey.trim().replace(/^["']|["']$/g, '').trim();
   if (!clean) return { ok: true, key: '' };
-  if (!/^AIza[0-9A-Za-z_-]{20,100}$/.test(clean)) {
-    return { ok: false, error: 'La API Key de Gemini ingresada no tiene un formato válido (debe comenzar con AIza...).' };
+  if (!/^[0-9A-Za-z._-]{20,256}$/.test(clean) || /(.)\1{11,}/.test(clean)) {
+    return {
+      ok: false,
+      error: 'La API Key ingresada no tiene un formato válido (pega el código completo de Google AI Studio, sin espacios).',
+    };
   }
   return { ok: true, key: clean };
 }

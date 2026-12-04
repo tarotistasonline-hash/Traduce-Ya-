@@ -173,10 +173,10 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
               </span>
               <div className="space-y-1 flex-1 min-w-0">
                 <h3 className="font-bold text-sm text-slate-100">
-                  Copia tu clave (empieza con <code className="text-emerald-300">AIza...</code>)
+                  Copia tu clave completa generada
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Google generará un código largo de letras y números que comienza con <code className="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-300 font-mono">AIza</code>. Toca el botón <strong className="text-emerald-300">&quot;Copy&quot;</strong> (Copiar) para guardarlo en tu portapapeles sin que falte ningún carácter.
+                  Google generará un código largo de letras y números (puede comenzar con <code className="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-300 font-mono">AQ.</code>, <code className="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-300 font-mono">AIza</code> u otro formato). Toca el botón <strong className="text-emerald-300">&quot;Copy&quot;</strong> (Copiar) para guardarlo en tu portapapeles sin que falte ningún carácter.
                 </p>
               </div>
             </div>
@@ -186,7 +186,7 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
               <div className="min-w-0 flex-1">
                 <span className="block text-[10px] text-slate-400 mb-0.5">API key generated</span>
                 <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 font-mono text-[11px] text-emerald-300 truncate">
-                  AIzaSyD9xK2•••••••••••••••8pQ
+                  AQ.Ab8RN6•••••••••••••••8pQ
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[11px] font-bold shrink-0">
@@ -207,7 +207,7 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
                   Vuelve a Traduce Ya y pégala en Ajustes
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Toca <strong className="text-cyan-300">⚙️ Ajustes</strong> arriba a la derecha, busca la tarjeta morada <strong className="text-indigo-200">&quot;Usa tu propia API Key de Gemini (Gratis)&quot;</strong>, pega tu código en la casilla <code className="text-indigo-200">AIzaSy...</code> y toca <strong className="text-white">&quot;Guardar y usar mi clave&quot;</strong>.
+                  Toca <strong className="text-cyan-300">⚙️ Ajustes</strong> arriba a la derecha, busca la tarjeta morada <strong className="text-indigo-200">&quot;Usa tu propia API Key de Gemini (Gratis)&quot;</strong>, pega tu código completo y toca <strong className="text-white">&quot;Guardar y usar mi clave&quot;</strong>.
                 </p>
               </div>
             </div>
@@ -225,7 +225,7 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-300 flex items-center justify-between">
-                  <span>AIzaSy••••••••••••</span>
+                  <span>AQ.Ab8RN6••••••••••••</span>
                   <span className="text-[10px] text-cyan-400">Pegar aquí</span>
                 </div>
                 <span className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold shrink-0">

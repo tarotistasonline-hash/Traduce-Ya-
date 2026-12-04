@@ -161,7 +161,7 @@ export function getUserApiKey(): string {
 
 export function setUserApiKey(key: string): { ok: boolean; error?: string } {
   try {
-    const clean = key.trim();
+    const clean = key.trim().replace(/^["']|["']$/g, '').trim();
     if (!clean) {
       localStorage.removeItem(STORAGE_KEY_USER_API_KEY);
       return { ok: true };
@@ -169,7 +169,7 @@ export function setUserApiKey(key: string): { ok: boolean; error?: string } {
     if (!isValidGeminiApiKeyFormat(clean)) {
       return {
         ok: false,
-        error: 'Formato inválido: la clave gratuita de Gemini debe comenzar con "AIza..." y no contener espacios.',
+        error: 'Formato inválido: pega el código completo que te dio Google AI Studio (al menos 20 caracteres, sin espacios).',
       };
     }
     localStorage.setItem(STORAGE_KEY_USER_API_KEY, clean);
