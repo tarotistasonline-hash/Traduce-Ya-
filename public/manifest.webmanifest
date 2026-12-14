@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Traductor Ya - Traductor de Voz y Conversación",
+  "short_name": "Traductor Ya",
+  "description": "Traductor simultáneo por voz y audio para conversaciones cara a cara y manos libres en cualquier idioma.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#090d16",
+  "background_color": "#090d16",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

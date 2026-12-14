@@ -50,7 +50,7 @@
       ]
     },
     {
-      "source": "/(index\\.html|sw\\.js)?",
+      "source": "/(index\\.html|sw\\.js|manifest\\.webmanifest)?",
       "headers": [
         {
           "key": "Cache-Control",
