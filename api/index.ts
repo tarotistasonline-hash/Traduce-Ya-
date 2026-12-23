@@ -1,6 +1,6 @@
 import express from 'express';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
-import type { StoredWebAuthnCredential } from './_security';
+import type { StoredWebAuthnCredential } from './_security.js';
 import {
   checkRateLimit,
   constantTimeEqual,
@@ -27,7 +27,7 @@ import {
   verifySignedCustomerCode,
   verifyWebAuthnAssertion,
   verifyWebAuthnRegistration,
-} from './_security';
+} from './_security.js';
 
 const FALLBACK_API_ORIGIN = 'https://traductor-ya-traductor-de-voz-y-conversaci-n.ai.studio';
 
